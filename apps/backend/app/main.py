@@ -15,6 +15,7 @@ from app.models import UserSession, utc_now
 from app.routers import (
     activity,
     admin,
+    analytics,
     attachments,
     auth,
     comments,
@@ -130,5 +131,6 @@ app.include_router(comments.router, prefix=API_PREFIX)
 app.include_router(admin.router, prefix=API_PREFIX)
 app.include_router(attachments.router, prefix=API_PREFIX)
 app.include_router(activity.router, prefix=API_PREFIX)
+app.include_router(analytics.router, prefix=API_PREFIX)
 # !! Подключаем маршруты уведомлений пользователя (Этап 12)
 app.include_router(notifications.router, prefix=API_PREFIX)

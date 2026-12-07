@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator
 
 # !! Добавлен импорт модели Notification для сериализации уведомлений пользователя (Этап 12)
 from app.models import (
@@ -212,6 +212,22 @@ class CreateCommentRequest(BaseModel):
 # данные для подтверждения или отзыва статуса преподавателя администратором
 class VerifyTeacherRequest(BaseModel):
     verified: bool
+
+
+# черновик задачи для подбора исполнителя и персональных рекомендаций по срокам
+class RecommendAssigneeRequest(BaseModel):
+    title: str = Field(default="", max_length=200)
+    description: Optional[str] = Field(default="", max_length=5000)
+    priority: Optional[TaskPriority] = TaskPriority.MEDIUM
+    deadline: Optional[str] = None
+    label_ids: list[UUID] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("label_ids", "labelIds"),
+    )
+    assignee_id: Optional[UUID] = Field(
+        default=None,
+        validation_alias=AliasChoices("assignee_id", "assigneeId"),
+    )
 
 
 # ==========================================

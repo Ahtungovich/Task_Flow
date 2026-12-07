@@ -99,6 +99,18 @@ def require_admin(
     return current_user
 
 
+def require_analytics_access(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    # доступ к модулю ИИ-аналитики разрешен только преподавателям и администраторам
+    if current_user.account_type not in (AccountType.TEACHER, AccountType.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Модуль ИИ-аналитики доступен только преподавателям и администраторам.",
+        )
+    return current_user
+
+
 def get_project_access(
     project_id: UUID,
     current_user: User = Depends(get_current_user),
