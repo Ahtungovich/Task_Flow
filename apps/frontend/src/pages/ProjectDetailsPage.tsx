@@ -12,12 +12,15 @@ import {
   KanbanSquare,
   Settings2,
   ShieldAlert,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ProjectAnalyticsTab } from '../features/analytics/ProjectAnalyticsTab';
+import { useAuth } from '../features/auth/AuthContext';
 import { projectsApi } from '../features/projects/projectsApi';
 import { ProjectTasksBoard } from '../features/tasks/ProjectTasksBoard';
 import { ApiError } from '../shared/api/client';
@@ -47,9 +50,12 @@ export function ProjectDetailsPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canViewAnalytics =
+    user?.accountType === 'TEACHER' || user?.accountType === 'ADMIN';
 
   const [activeTab, setActiveTab] = useState<
-    'board' | 'overview' | 'members' | 'settings'
+    'board' | 'overview' | 'members' | 'analytics' | 'settings'
   >('board');
 
   // Форма добавления участника
@@ -341,6 +347,21 @@ export function ProjectDetailsPage() {
           Участники ({project.memberships.length})
         </button>
 
+        {canViewAnalytics && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('analytics')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'analytics'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            ИИ-аналитика
+          </button>
+        )}
+
         {isLeader && (
           <button
             type="button"
@@ -364,6 +385,11 @@ export function ProjectDetailsPage() {
           myRole={project.myRole}
           members={project.memberships}
         />
+      )}
+
+      {/* Вкладка ИИ-аналитики (только для преподавателей и администраторов) */}
+      {activeTab === 'analytics' && canViewAnalytics && (
+        <ProjectAnalyticsTab projectId={project.id} />
       )}
 
       {/* Вкладка 2: Обзор проекта */}
@@ -418,7 +444,22 @@ export function ProjectDetailsPage() {
       {/* Вкладка 3: Участники и роли */}
       {activeTab === 'members' && (
         <div className="space-y-6">
-          {isLeader && (
+          {canViewAnalytics && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('analytics')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+              activeTab === 'analytics'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            ИИ-аналитика
+          </button>
+        )}
+
+        {isLeader && (
             <Card className="p-5">
               <div className="flex items-center gap-2">
                 <UserPlus className="h-4 w-4 text-slate-700" />

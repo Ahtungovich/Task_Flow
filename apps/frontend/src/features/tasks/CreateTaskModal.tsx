@@ -1,6 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, X } from 'lucide-react';
+import { Plus, Sparkles, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import {
+  analyticsApi,
+  RecommendAssigneeResponse,
+} from '../analytics/analyticsApi';
+import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../../shared/api/client';
 import {
   ProjectLabel,
@@ -13,6 +18,7 @@ import {
   TaskStatus,
 } from '../../shared/types/domain';
 import { Alert } from '../../shared/ui/Alert';
+import { Badge } from '../../shared/ui/Badge';
 import { Button } from '../../shared/ui/Button';
 import { Card } from '../../shared/ui/Card';
 import { Input } from '../../shared/ui/Input';
@@ -37,7 +43,10 @@ export function CreateTaskModal({
   onClose,
 }: CreateTaskModalProps) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const isLeader = myRole === 'LEADER';
+  const canUseAi =
+    user?.accountType === 'TEACHER' || user?.accountType === 'ADMIN';
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -48,6 +57,33 @@ export function CreateTaskModal({
   const [deadline, setDeadline] = useState('');
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<RecommendAssigneeResponse | null>(
+    null,
+  );
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const recommendMutation = useMutation({
+    mutationFn: () =>
+      analyticsApi.recommendTaskAssignee(projectId, {
+        title,
+        description,
+        priority,
+        deadline: deadline || null,
+        labelIds: selectedLabelIds,
+        assigneeId: assigneeId || null,
+      }),
+    onSuccess: (res) => {
+      setAiError(null);
+      setAiResult(res);
+    },
+    onError: (err) => {
+      setAiError(
+        err instanceof ApiError
+          ? err.message
+          : 'Не удалось получить рекомендацию ИИ.',
+      );
+    },
+  });
 
   const toggleLabel = (labelId: string) => {
     setSelectedLabelIds((prev) =>
@@ -181,6 +217,107 @@ export function CreateTaskModal({
                   </option>
                 ))}
               </select>
+
+              {canUseAi && (
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => recommendMutation.mutate()}
+                    disabled={recommendMutation.isPending}
+                  >
+                    {recommendMutation.isPending ? (
+                      <Spinner />
+                    ) : (
+                      <Sparkles className="h-4 w-4 text-indigo-600" />
+                    )}
+                    Подобрать исполнителя (ИИ)
+                  </Button>
+                </div>
+              )}
+
+              {aiError && <Alert tone="error">{aiError}</Alert>}
+
+              {aiResult && (
+                <div className="mt-2 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-700">
+                      Категория:{' '}
+                      <Badge tone="neutral">{aiResult.detectedCategory}</Badge>
+                    </span>
+                    <Badge
+                      tone={aiResult.aiMode === 'llm' ? 'success' : 'neutral'}
+                    >
+                      {aiResult.aiMode === 'llm' ? 'LLM' : 'Fallback'}
+                    </Badge>
+                  </div>
+
+                  {aiResult.deadlineWarning && (
+                    <Alert tone="warning">{aiResult.deadlineWarning}</Alert>
+                  )}
+
+                  {aiResult.recommendations.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Нет доступных кандидатов для рекомендации.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {aiResult.recommendations.map((cand) => {
+                        const recDate = cand.personalForecast.recommendedDeadline
+                          ? cand.personalForecast.recommendedDeadline.slice(0, 10)
+                          : '';
+                        return (
+                          <div
+                            key={cand.userId}
+                            className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-900">
+                                {cand.fullName}
+                              </span>
+                              <Badge tone="success">
+                                Совпадение: {cand.matchScore}/100
+                              </Badge>
+                            </div>
+                            <p className="mt-1 text-slate-600">{cand.reason}</p>
+                            <p className="mt-1 text-slate-500">
+                              Окно: {cand.personalForecast.optimalIssueDay},{' '}
+                              {cand.personalForecast.optimalIssueWindow} ·
+                              Реком. дедлайн:{' '}
+                              <span className="font-medium text-slate-700">
+                                {recDate || '—'}
+                              </span>
+                            </p>
+                            {cand.personalForecast.deadlineWarning && (
+                              <p className="mt-1 text-amber-700">
+                                {cand.personalForecast.deadlineWarning}
+                              </p>
+                            )}
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setAssigneeId(cand.userId)}
+                              >
+                                Выбрать
+                              </Button>
+                              {recDate && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() => setDeadline(recDate)}
+                                >
+                                  Применить дедлайн
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
