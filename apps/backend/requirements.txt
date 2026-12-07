@@ -7,3 +7,5 @@ python-dotenv>=1.0.1
 argon2-cffi>=23.1.0
 # !! Добавлена библиотека python-multipart для приёма загружаемых файлов через UploadFile (Этап 10)
 python-multipart>=0.0.12
+# HTTP-клиент для запросов к OpenAI-совместимому LLM API (модуль ИИ-аналитики)
+httpx>=0.27.0

@@ -44,6 +44,9 @@ class Settings:
     cookie_secure: bool
     auto_approve_teachers: bool
     email_verification_required: bool
+    llm_api_url: str
+    llm_api_key: str
+    llm_model: str
 
 
 def load_settings() -> Settings:
@@ -77,6 +80,11 @@ def load_settings() -> Settings:
             "EMAIL_VERIFICATION_REQUIRED", "false"
         ).lower()
         == "true",
+        llm_api_url=os.getenv("LLM_API_URL", "https://api.openai.com/v1")
+        .strip()
+        .rstrip("/"),
+        llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
+        llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
     )
 
 
